@@ -1,0 +1,596 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ESP32 Smart Car Controller</title>
+<style>
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  font-family: 'Segoe UI', Arial, sans-serif;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 100vh;
+  padding: 20px;
+}
+
+.container {
+  width: 100%;
+  max-width: 800px;
+  background: rgba(255, 255, 255, 0.95);
+  border-radius: 20px;
+  padding: 30px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+}
+
+h1 {
+  text-align: center;
+  color: #333;
+  margin-bottom: 20px;
+  font-size: 28px;
+}
+
+/* IP Input */
+.ip-section {
+  margin-bottom: 20px;
+}
+
+#ipInput {
+  width: 100%;
+  padding: 15px;
+  font-size: 18px;
+  border: 2px solid #ddd;
+  border-radius: 10px;
+  text-align: center;
+  transition: border-color 0.3s;
+}
+
+#ipInput:focus {
+  outline: none;
+  border-color: #667eea;
+}
+
+/* Mode Toggle */
+.mode-section {
+  display: flex;
+  justify-content: center;
+  gap: 15px;
+  margin-bottom: 20px;
+}
+
+.mode-btn {
+  flex: 1;
+  max-width: 200px;
+  padding: 15px;
+  font-size: 16px;
+  font-weight: bold;
+  border: none;
+  border-radius: 10px;
+  cursor: pointer;
+  transition: all 0.3s;
+  background: #e0e0e0;
+  color: #666;
+}
+
+.mode-btn.active {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  color: white;
+  box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+}
+
+/* Info Box */
+.info-box {
+  background: #fff3cd;
+  border: 2px solid #ffc107;
+  border-radius: 10px;
+  padding: 15px;
+  margin-bottom: 20px;
+  text-align: center;
+}
+
+.info-box strong {
+  color: #856404;
+}
+
+/* Direction Controls */
+.direction-controls {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(3, 1fr);
+  gap: 15px;
+  max-width: 450px;
+  margin: 0 auto 20px;
+}
+
+.ctrl-btn {
+  width: 100%;
+  aspect-ratio: 1;
+  min-height: 100px;
+  border: none;
+  border-radius: 15px;
+  font-size: 40px;
+  cursor: pointer;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  color: white;
+  transition: all 0.2s;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  box-shadow: 0 5px 15px rgba(0, 0, 0, 0.2);
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  position: relative;
+}
+
+.ctrl-btn:active, .ctrl-btn.holding {
+  transform: scale(0.95);
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.2);
+  background: linear-gradient(135deg, #764ba2 0%, #667eea 100%);
+}
+
+.ctrl-btn:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
+}
+
+.ctrl-hint {
+  font-size: 11px;
+  opacity: 0.8;
+  margin-top: 5px;
+}
+
+#forward { grid-column: 2; grid-row: 1; }
+#left { 
+  grid-column: 1; 
+  grid-row: 2;
+}
+#right { 
+  grid-column: 3; 
+  grid-row: 2;
+}
+#backward { grid-column: 2; grid-row: 3; }
+
+/* Action indicator */
+.action-indicator {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  font-size: 18px;
+  background: rgba(255, 255, 255, 0.3);
+  padding: 4px 8px;
+  border-radius: 8px;
+  display: none;
+}
+
+.ctrl-btn.holding .action-indicator {
+  display: block;
+}
+
+/* Stepper Controls */
+.stepper-section {
+  display: flex;
+  gap: 15px;
+  justify-content: center;
+  padding: 20px;
+  background: #f5f5f5;
+  border-radius: 10px;
+}
+
+.step-btn {
+  flex: 1;
+  max-width: 200px;
+  padding: 20px;
+  border: none;
+  border-radius: 15px;
+  font-size: 24px;
+  font-weight: bold;
+  cursor: pointer;
+  background: linear-gradient(135deg, #a8edea 0%, #fed6e3 100%);
+  color: #333;
+  transition: all 0.2s;
+  box-shadow: 0 5px 15px rgba(0, 0, 0, 0.2);
+  position: relative;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.step-btn:active, .step-btn.holding {
+  transform: scale(0.95);
+}
+
+.step-label {
+  font-size: 12px;
+  opacity: 0.7;
+  margin-top: 5px;
+}
+
+/* Connection Status */
+.connection-status {
+  text-align: center;
+  padding: 10px;
+  margin-top: 15px;
+  border-radius: 10px;
+  font-weight: bold;
+}
+
+.connection-status.connected {
+  background: #d4edda;
+  color: #155724;
+}
+
+.connection-status.disconnected {
+  background: #f8d7da;
+  color: #721c24;
+}
+
+/* Responsive */
+@media (max-width: 768px) {
+  .ctrl-btn {
+    min-height: 80px;
+    font-size: 36px;
+  }
+  
+  .ctrl-hint {
+    font-size: 10px;
+  }
+  
+  .action-indicator {
+    font-size: 16px;
+  }
+}
+</style>
+</head>
+<body>
+  <div class="container">
+    <h1>🚗 ESP32 Smart Car</h1>
+
+    <!-- IP Input -->
+    <div class="ip-section">
+      <input type="text" id="ipInput" placeholder="Nhập địa chỉ IP ESP32 (vd: 192.168.1.100)">
+    </div>
+
+    <div class="distance-section" style="margin-top: 20px; padding: 15px; background: #e3f2fd; border-radius: 10px; text-align: center; border: 2px solid #2196f3;">
+      <div style="font-size: 14px; color: #1976d2; font-weight: bold; margin-bottom: 5px;">KHOẢNG CÁCH VẬT CẢN</div>
+      <div id="distanceValue" style="font-size: 32px; font-weight: bold; color: #0d47a1;">-- cm</div>
+      <div id="lastUpdate" style="font-size: 10px; color: #666; margin-top: 5px;">Đang tải...</div>
+    </div>
+
+    <!-- Mode Toggle -->
+    <div class="mode-section">
+      <button class="mode-btn active" id="manualMode">🎮 Thủ công</button>
+      <button class="mode-btn" id="autoMode">🤖 Tự động</button>
+    </div>
+
+    <!-- Info Box -->
+    <div class="info-box">
+      <strong>💡 Hướng dẫn:</strong> Nhấn giữ để di chuyển, thả ra để dừng<br>
+      Đứng yên + ◀▶ = Xoay tại chỗ | Đang chạy + ◀▶ = Rẽ mềm
+    </div>
+
+    <!-- Direction Controls -->
+    <div class="direction-controls">
+      <button class="ctrl-btn" id="forward">
+        ▲
+        <span class="ctrl-hint">Nhấn giữ: Tiến</span>
+      </button>
+      <button class="ctrl-btn" id="left">
+        ◀
+        <span class="ctrl-hint">Trái/Xoay trái</span>
+        <span class="action-indicator" id="leftIndicator">↺</span>
+      </button>
+      <div style="grid-column: 2; grid-row: 2;"></div>
+      <button class="ctrl-btn" id="right">
+        ▶
+        <span class="ctrl-hint">Phải/Xoay phải</span>
+        <span class="action-indicator" id="rightIndicator">↻</span>
+      </button>
+      <button class="ctrl-btn" id="backward">
+        ▼
+        <span class="ctrl-hint">Nhấn giữ: Lùi</span>
+      </button>
+    </div>
+
+    <!-- Stepper Controls -->
+    <div class="stepper-section">
+      <button class="step-btn" id="stepShort">
+        120°
+        <div class="step-label">Servo nhỏ</div>
+      </button>
+      <button class="step-btn" id="stepFull">
+        720°
+        <div class="step-label">Servo 2 vòng</div>
+      </button>
+      <button class="step-btn" id="stepRelease">
+        🔓
+        <div class="step-label">Thả servo</div>
+      </button>
+    </div>
+
+    <!-- Connection Status -->
+    <div class="connection-status disconnected" id="connectionStatus">
+      Chưa kết nối
+    </div>
+  </div>
+
+<script>
+let espIP = localStorage.getItem('espIP') || '';
+let currentMode = 'manual';
+let isConnected = false;
+
+const ipInput = document.getElementById('ipInput');
+ipInput.value = espIP;
+
+// Update IP
+ipInput.addEventListener('change', (e) => {
+  espIP = e.target.value.trim();
+  localStorage.setItem('espIP', espIP);
+  updateConnectionStatus();
+});
+
+// Send command to ESP32
+async function sendCommand(cmd) {
+  if (!espIP) {
+    console.warn('No IP address set');
+    return false;
+  }
+  
+  try {
+    const response = await fetch(`http://${espIP}/${cmd}`, {
+      method: 'GET',
+      mode: 'no-cors'
+    });
+    isConnected = true;
+    updateConnectionStatus();
+    console.log('✓ Command sent:', cmd);
+    return true;
+  } catch (e) {
+    console.error('✗ Command failed:', cmd, e);
+    isConnected = false;
+    updateConnectionStatus();
+    return false;
+  }
+}
+
+// Update connection status indicator
+function updateConnectionStatus() {
+  const statusEl = document.getElementById('connectionStatus');
+  if (espIP && isConnected) {
+    statusEl.textContent = `✓ Đã kết nối: ${espIP}`;
+    statusEl.className = 'connection-status connected';
+  } else if (espIP) {
+    statusEl.textContent = `✗ Không kết nối được: ${espIP}`;
+    statusEl.className = 'connection-status disconnected';
+  } else {
+    statusEl.textContent = 'Chưa nhập địa chỉ IP';
+    statusEl.className = 'connection-status disconnected';
+  }
+}
+
+// Mode switching
+document.getElementById('manualMode').addEventListener('click', () => {
+  sendCommand('mode_manual');
+  currentMode = 'manual';
+  document.getElementById('manualMode').classList.add('active');
+  document.getElementById('autoMode').classList.remove('active');
+  
+  document.querySelectorAll('.ctrl-btn').forEach(btn => {
+    btn.disabled = false;
+  });
+});
+
+document.getElementById('autoMode').addEventListener('click', () => {
+  sendCommand('mode_auto');
+  currentMode = 'auto';
+  document.getElementById('autoMode').classList.add('active');
+  document.getElementById('manualMode').classList.remove('active');
+  
+  document.querySelectorAll('.ctrl-btn').forEach(btn => {
+    btn.disabled = true;
+  });
+});
+
+// ============= SMART DIRECTION CONTROL =============
+let holdState = {
+  forward: false,
+  backward: false,
+  left: false,
+  right: false
+};
+
+let lastCmd = '';
+
+function updateCommand() {
+  let cmd = 'stop';
+  let isMoving = holdState.forward || holdState.backward;
+  
+  // Logic thông minh:
+  // 1. Nếu đang di chuyển (forward/backward) + left/right → curve
+  // 2. Nếu đứng yên + left/right → rotate
+  
+  if (holdState.forward && !holdState.left && !holdState.right) {
+    cmd = 'forward';
+  } 
+  else if (holdState.backward && !holdState.left && !holdState.right) {
+    cmd = 'backward';
+  }
+  else if (holdState.forward && holdState.left) {
+    cmd = 'left'; // Curve left while moving forward
+  }
+  else if (holdState.forward && holdState.right) {
+    cmd = 'right'; // Curve right while moving forward
+  }
+  else if (holdState.backward && holdState.left) {
+    cmd = 'left'; // Curve left while moving backward
+  }
+  else if (holdState.backward && holdState.right) {
+    cmd = 'right'; // Curve right while moving backward
+  }
+  else if (holdState.left && !isMoving) {
+    cmd = 'rotate_left'; // Rotate left when stationary
+  }
+  else if (holdState.right && !isMoving) {
+    cmd = 'rotate_right'; // Rotate right when stationary
+  }
+  // Nếu không có gì được giữ → cmd = 'stop'
+  
+  // Update visual indicators
+  document.querySelectorAll('.ctrl-btn').forEach(btn => {
+    btn.classList.remove('holding');
+  });
+  
+  if (holdState.forward) document.getElementById('forward').classList.add('holding');
+  if (holdState.backward) document.getElementById('backward').classList.add('holding');
+  if (holdState.left) document.getElementById('left').classList.add('holding');
+  if (holdState.right) document.getElementById('right').classList.add('holding');
+  
+  // Update action indicators on left/right buttons
+  const leftIndicator = document.getElementById('leftIndicator');
+  const rightIndicator = document.getElementById('rightIndicator');
+  
+  if (holdState.left && isMoving) {
+    leftIndicator.textContent = '↖'; // Curve
+  } else if (holdState.left) {
+    leftIndicator.textContent = '↺'; // Rotate
+  }
+  
+  if (holdState.right && isMoving) {
+    rightIndicator.textContent = '↗'; // Curve
+  } else if (holdState.right) {
+    rightIndicator.textContent = '↻'; // Rotate
+  }
+  
+  // Send command only if changed
+  if (cmd !== lastCmd) {
+    sendCommand(cmd);
+    lastCmd = cmd;
+  }
+}
+
+// Setup button handlers
+function setupButton(id, key) {
+  const btn = document.getElementById(id);
+  
+  const onStart = (e) => {
+    e.preventDefault();
+    holdState[key] = true;
+    updateCommand();
+  };
+  
+  const onEnd = (e) => {
+    e.preventDefault();
+    holdState[key] = false;
+    updateCommand(); // This will send 'stop' if nothing is held
+  };
+  
+  // Mouse events
+  btn.addEventListener('mousedown', onStart);
+  btn.addEventListener('mouseup', onEnd);
+  btn.addEventListener('mouseleave', onEnd);
+  
+  // Touch events
+  btn.addEventListener('touchstart', onStart, {passive: false});
+  btn.addEventListener('touchend', onEnd, {passive: false});
+  btn.addEventListener('touchcancel', onEnd, {passive: false});
+}
+
+// Setup all direction buttons
+setupButton('forward', 'forward');
+setupButton('backward', 'backward');
+setupButton('left', 'left');
+setupButton('right', 'right');
+
+// Stepper controls
+document.getElementById('stepShort').addEventListener('click', () => {
+  sendCommand('step_short');
+});
+
+document.getElementById('stepFull').addEventListener('click', () => {
+  sendCommand('step_full');
+});
+
+document.getElementById('stepRelease').addEventListener('click', () => {
+  sendCommand('step_release');
+});
+
+// Keyboard support
+const keyMap = {
+  'ArrowUp': 'forward',
+  'ArrowDown': 'backward',
+  'ArrowLeft': 'left',
+  'ArrowRight': 'right'
+};
+
+document.addEventListener('keydown', (e) => {
+  if (currentMode === 'auto') return; // Disable keyboard in auto mode
+  
+  const action = keyMap[e.key];
+  if (action && !holdState[action]) {
+    holdState[action] = true;
+    updateCommand();
+    e.preventDefault();
+  }
+});
+
+document.addEventListener('keyup', (e) => {
+  const action = keyMap[e.key];
+  if (action) {
+    holdState[action] = false;
+    updateCommand(); // Will send 'stop' if nothing is held
+    e.preventDefault();
+  }
+});
+
+
+// Cấu hình ThingSpeak
+const READ_API_KEY = '5X2AYVSVKUKW0MZJ';
+const CHANNEL_ID = '3218373'; // Thay bằng ID Channel của bạn nếu có, hoặc dùng URL đầy đủ bên dưới
+
+async function updateDistance() {
+  const distanceEl = document.getElementById('distanceValue');
+  const updateEl = document.getElementById('lastUpdate');
+  
+  try {
+    // API lấy kết quả mới nhất từ Field 1 (Giả định khoảng cách lưu ở Field 1)
+    const response = await fetch(`https://api.thingspeak.com/channels/3218373/fields/1/last.json?api_key=${READ_API_KEY}`);
+    
+    if (!response.ok) throw new Error('Network error');
+    
+    const data = await response.json();
+    const distance = parseFloat(data.field1).toFixed(1);
+    const timestamp = new Date(data.created_at).toLocaleTimeString();
+
+    // Cập nhật giao diện
+    distanceEl.textContent = `${distance} cm`;
+    updateEl.textContent = `Cập nhật lúc: ${timestamp}`;
+    
+    // Đổi màu cảnh báo nếu vật cản quá gần (< 20cm)
+    if (distance < 20) {
+      distanceEl.style.color = '#f44336';
+    } else {
+      distanceEl.style.color = '#0d47a1';
+    }
+
+  } catch (error) {
+    console.error('Lỗi khi lấy dữ liệu ThingSpeak:', error);
+    updateEl.textContent = 'Lỗi kết nối ThingSpeak';
+  }
+}
+
+// Tự động cập nhật mỗi 15 giây (ThingSpeak miễn phí giới hạn thời gian update)
+setInterval(updateDistance, 15000);
+updateDistance(); // Gọi lần đầu ngay khi load trang
+
+// Initial setup
+updateConnectionStatus();
+</script>
+</body>
+</html>
